@@ -1,0 +1,329 @@
+# E-Commerce Returns & Refund Analysis
+## Page 2 – Return Insights | DAX Documentation
+
+**Tool:** Microsoft Power BI  
+**Language:** DAX (Data Analysis Expressions)  
+**Dashboard Page:** Return Insights  
+**Measure Table:** `2nd Page Measures`
+
+---
+
+## 1. Page Overview
+
+The Return Insights dashboard focuses on understanding product return behaviour, identifying the most affected product categories, analyzing return reasons, and evaluating discount patterns.
+
+The objective is to identify potential factors contributing to product returns and provide actionable insights to improve business performance and customer satisfaction.
+
+## 2. Measures Summary
+
+| No. | Measure Name | Business Purpose |
+|---|---|---|
+| 1 | AVG Return Days | Average return processing duration |
+| 2 | AVG Return Days Var | Month-over-month return duration comparison |
+| 3 | Top Return Category | Identifies the category with the highest returned units |
+| 4 | Top Return Reason | Identifies the most common return reason |
+| 5 | AVG_Discount | Calculates quantity-weighted average discount |
+| 6 | Product Return Colour | Conditional formatting based on return rate |
+
+---
+
+## 3. Return Duration Analysis
+
+### 3.1 Average Return Days
+
+**Business Purpose:**
+
+Calculates the average number of days taken for customers to return products.
+
+**DAX Formula:**
+
+```dax
+AVG Return Days =
+AVERAGE(Fact_Orders[Return Days])
+```
+
+**Business Application:**
+- Monitor average product return duration.
+- Understand return timelines.
+- Identify changes in customer return behaviour.
+
+### 3.2 Average Return Days Variation
+
+**Business Purpose:**
+
+Compares the current month's average return days with the previous month's average return days.
+
+Uses conditional indicators to display whether the average return duration has increased or decreased.
+
+**DAX Formula:**
+
+```dax
+AVG Return Days Var =
+VAR CurrentVal = [AVG Return Days]
+
+VAR PrevVal =
+    CALCULATE(
+        [AVG Return Days],
+        DATEADD(Dim_Date[Date], -1, MONTH)
+    )
+
+VAR mom =
+    DIVIDE(CurrentVal - PrevVal, PrevVal)
+
+RETURN
+SWITCH(
+    TRUE(),
+    ISBLANK(mom), BLANK(),
+    mom > 0,
+        UNICHAR(9650) & " " & FORMAT(mom, "0.00%"),
+    mom < 0,
+        UNICHAR(9660) & " " & FORMAT(ABS(mom), "0.00%"),
+    "0.00%"
+)
+```
+
+**Business Application:**
+- Track monthly changes in return duration.
+- Monitor whether customers are taking longer to return products.
+- Identify potential changes in return behaviour.
+
+---
+
+## 4. Product & Category Analysis
+
+### 4.1 Top Return Category
+
+**Business Purpose:**
+
+Identifies the product category with the highest number of returned units using the TOPN function.
+
+**DAX Formula:**
+
+```dax
+Top Return Category =
+VAR Topcategorytable =
+    TOPN(
+        1,
+        VALUES(Dim_Products[Category]),
+        [Returned Units],
+        DESC
+    )
+
+RETURN
+CONCATENATEX(
+    Topcategorytable,
+    Dim_Products[Category],
+    ","
+)
+```
+
+**Business Application:**
+- Identify categories contributing the most returned units.
+- Prioritize categories for further investigation.
+- Support product quality improvement decisions.
+
+### 4.2 Top Return Reason
+
+**Business Purpose:**
+
+Identifies the most common product return reason based on returned units.
+
+Uses TOPN to identify the leading reason and applies alphabetical sorting as a secondary condition when returned-unit values are tied.
+
+**DAX Formula:**
+
+```dax
+Top Return Reason =
+VAR Topreturnreason =
+    TOPN(
+        1,
+        VALUES(Dim_ReturnReason[Return_Reason]),
+        [Returned Units],
+        DESC,
+        Dim_ReturnReason[Return_Reason],
+        ASC
+    )
+
+RETURN
+CONCATENATEX(
+    Topreturnreason,
+    Dim_ReturnReason[Return_Reason],
+    ","
+)
+```
+
+**Business Application:**
+- Identify the major reasons behind product returns.
+- Understand recurring customer complaints.
+- Help businesses investigate product quality and delivery issues.
+
+---
+
+## 5. Discount Analysis
+
+### 5.1 Average Discount
+
+**Business Purpose:**
+
+Calculates the quantity-weighted average discount applied across orders.
+
+The SUMX function calculates the discount contribution at row level, while DIVIDE calculates the weighted average.
+
+**DAX Formula:**
+
+```dax
+AVG_Discount =
+DIVIDE(
+    SUMX(
+        Fact_Orders,
+        Fact_Orders[Discount_Pct] * Fact_Orders[Quantity]
+    ),
+    SUM(Fact_Orders[Quantity]),
+    0
+)
+```
+
+**Business Application:**
+- Monitor average discount levels.
+- Understand discount distribution across products.
+- Support analysis of discounting and return patterns.
+
+---
+
+## 6. Conditional Formatting
+
+### 6.1 Product Return Colour
+
+**Business Purpose:**
+
+Creates dynamic colour indicators based on the product return rate compared with the overall return rate.
+
+The measure uses conditional logic to assign different hexadecimal colour codes.
+
+**DAX Formula:**
+
+```dax
+Product Return Colour =
+VAR productreturnrate =
+    [Return Rate %]
+
+VAR overallreturnrate =
+    CALCULATE(
+        [Return Rate %],
+        REMOVEFILTERS(Dim_Products[Product_Name])
+    )
+
+RETURN
+SWITCH(
+    TRUE(),
+    ISBLANK(productreturnrate), "#E8E3E3",
+    productreturnrate > overallreturnrate * 1.20, "#A52A3A",
+    productreturnrate > overallreturnrate, "#D96773",
+    "#F3C5C9"
+)
+```
+
+**Colour Logic:**
+
+| Condition | Colour | Interpretation |
+|---|---|---|
+| No return rate available | `#E8E3E3` | No data |
+| Return rate above 120% of overall rate | `#A52A3A` | High return rate |
+| Return rate above overall rate | `#D96773` | Above-average return rate |
+| Return rate at or below overall rate | `#F3C5C9` | At or below average |
+
+**Business Application:**
+- Highlight products with unusually high return rates.
+- Quickly identify products requiring attention.
+- Improve dashboard readability through dynamic formatting.
+
+---
+
+## 7. DAX Functions Used
+
+| DAX Function | Application |
+|---|---|
+| AVERAGE | Calculates average return days |
+| CALCULATE | Modifies filter context |
+| DATEADD | Retrieves previous-month context |
+| DIVIDE | Performs safe division |
+| VAR | Stores intermediate calculations |
+| SWITCH | Applies conditional logic |
+| TRUE | Evaluates multiple conditions |
+| UNICHAR | Displays directional arrows |
+| FORMAT | Formats percentage values |
+| TOPN | Identifies top-performing categories and reasons |
+| VALUES | Returns distinct values |
+| CONCATENATEX | Combines text results |
+| SUMX | Performs row-level calculations |
+| SUM | Calculates total quantity |
+| REMOVEFILTERS | Removes selected filter context |
+
+---
+
+## 8. Model Dependencies
+
+| Table | Columns / Measures |
+|---|---|
+| Fact_Orders | Return Days, Discount_Pct, Quantity |
+| Dim_Date | Date |
+| Dim_Products | Category, Product_Name |
+| Dim_ReturnReason | Return_Reason |
+| 1st Page Measures | Return Rate %, Returned Units |
+
+**Important:** These Page 2 measures depend on measures created on Page 1, particularly `[Return Rate %]` and `[Returned Units]`.
+
+---
+
+## 9. Validation & Technical Considerations
+
+1. **Average Return Days:** Check for blank or invalid return-day values before interpreting the average.
+2. **Month-over-Month Variation:** When the previous month's average is zero or blank, the percentage comparison may not be meaningful.
+3. **Top Return Category:** TOPN can return multiple categories if there is a tie for the highest returned units.
+4. **Top Return Reason:** The alphabetical secondary sort helps resolve ties in a predictable way.
+5. **Average Discount:** Confirm that discount values are stored as decimals, such as 0.10 for 10%.
+6. **Product Return Colour:** Validate the overall return-rate benchmark under different report filters to ensure the comparison is appropriate.
+
+These are validation recommendations. The original DAX formulas have been retained.
+
+---
+
+## 10. Business Questions Answered
+
+This dashboard page helps answer the following questions:
+
+- How many days do customers typically take to return products?
+- Is the average return duration increasing or decreasing?
+- Which product category contributes the highest returned units?
+- What is the most common reason for product returns?
+- What is the average discount applied to orders?
+- Which products have return rates significantly above the overall average?
+
+---
+
+## 11. Tools & Technologies
+
+- Microsoft Power BI
+- DAX
+- Power Query
+- Data Modeling
+- Time Intelligence
+- Conditional Formatting
+- Data Visualization
+- Business Intelligence
+
+---
+
+## 12. Author
+
+**Soham Gajare**
+
+Aspiring Data Analyst | Product Analytics Enthusiast
+
+**Technical Skills:** SQL | Power BI | DAX | Advanced Excel | Data Analysis
+
+**GitHub:** [Soham-Gajare45](https://github.com/Soham-Gajare45)
+
+---
+
+*This documentation describes the six DAX measures used on the Return Insights dashboard page. Formulas are based on the supplied Power BI DAX query.*
