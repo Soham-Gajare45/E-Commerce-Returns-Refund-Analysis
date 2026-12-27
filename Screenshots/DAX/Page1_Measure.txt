@@ -1,0 +1,499 @@
+# E-Commerce Returns & Refund Analysis
+## DAX Measures Documentation
+
+**Tool:** Microsoft Power BI  
+**Language:** DAX  
+**Project Domain:** E-Commerce | Product Analytics | Business Intelligence  
+**Author:** Soham Gajare
+
+---
+
+## 1. Project Overview
+
+This document provides technical documentation for the DAX measures developed in the E-Commerce Returns & Refund Analysis Power BI project.
+
+The measures are designed to evaluate order performance, product returns, refund amounts, customer return behaviour, return reasons, and month-over-month trends.
+
+The objective is to transform raw e-commerce data into actionable business insights that help identify return patterns, monitor refund expenses, and understand their impact on business performance.
+
+## 2. DAX Measures Summary
+
+| Dashboard Page | Measure Table | Measures |
+|---|---|---:|
+| Returns Overview | 1st Page Measures | 16 |
+| Return Insights | 2nd Page Measures | 7 |
+| **Total** | | **23** |
+
+## 3. Page 1 – Returns Overview
+
+### A. Order & Return KPIs
+
+**1. Total Orders**
+
+Counts the distinct number of orders.
+
+```dax
+Total orders =
+DISTINCTCOUNT(Fact_Orders[Order_ID])
+```
+
+**2. Returned Orders**
+
+Calculates the number of distinct orders marked as returned.
+
+```dax
+Returned Orders =
+CALCULATE(
+    [Total orders],
+    Fact_Orders[Return_Flag] = "Yes"
+)
+```
+
+**3. Return Rate %**
+
+Calculates the percentage of orders returned.
+
+```dax
+Return Rate % =
+DIVIDE(
+    [Returned Orders],
+    [Total orders],
+    0
+)
+```
+
+**4. Refund Amount**
+
+Calculates the refund amount after applying discounts and refund deductions.
+
+```dax
+Refund Amount =
+CALCULATE(
+    SUMX(
+        Fact_Orders,
+        Fact_Orders[Return_Quantity]
+        * Fact_Orders[Unit_Price]
+        * (1 - Fact_Orders[Discount_Pct])
+        * (1 - Fact_Orders[Refund_Deduction_Pct])
+    ),
+    Fact_Orders[Return_Flag] = "Yes"
+)
+```
+
+**5. Returned Units**
+
+Calculates the total quantity of returned units.
+
+```dax
+Returned Units =
+SUM('Fact_Orders'[Return_Quantity])
+```
+
+### B. Return Reason Analysis
+
+**6. Returned Reason Rank**
+
+Ranks return reasons based on returned units in descending order.
+
+```dax
+Returned Reason Rank =
+RANKX(
+    ALLSELECTED(Dim_ReturnReason[Return_Reason]),
+    [Returned Units],
+    ,
+    DESC,
+    Dense
+)
+```
+
+**7. Cumulative Return Units**
+
+Calculates cumulative returned units based on return reason performance.
+
+```dax
+Cumulative Return Units =
+VAR CurrentUnits = [Returned Units]
+RETURN
+CALCULATE(
+    [Returned Units],
+    FILTER(
+        ALL('Dim_ReturnReason'[Return_Reason]),
+        [Returned Units] >= CurrentUnits
+    )
+)
+```
+
+**8. Cumulative Return %**
+
+Calculates the cumulative percentage contribution of returned units.
+
+```dax
+Cummalative Return% =
+DIVIDE(
+    [Cumulative Return Units],
+    CALCULATE(
+        [Returned Units],
+        ALLSELECTED(Dim_ReturnReason[Return_Reason])
+    ),
+    0
+)
+```
+
+### C. Month-over-Month Analysis
+
+**9. Total Orders MOM %**
+
+Measures the percentage change in total orders compared with the previous month.
+
+```dax
+Total orders MOM% =
+VAR Prev_Month =
+    CALCULATE(
+        [Total orders],
+        DATEADD(Dim_Date[Date], -1, MONTH)
+    )
+RETURN
+DIVIDE(
+    [Total orders] - Prev_Month,
+    Prev_Month,
+    0
+)
+```
+
+**10. Total Orders MOM Variation**
+
+Displays an upward or downward arrow based on the monthly order trend.
+
+```dax
+Total Orders MOM Var =
+VAR mom = [Total orders MOM%]
+RETURN
+SWITCH(
+    TRUE(),
+    mom > 0, UNICHAR(9650) & " " & FORMAT(mom, "0.00%"),
+    mom < 0, UNICHAR(9660) & " " & FORMAT(mom, "0.00%"),
+    "-0.00%"
+)
+```
+
+**11. Total Returned Orders MOM %**
+
+Measures the month-over-month change in returned orders.
+
+```dax
+Total Returned Orders MOM% =
+VAR Prev_Month =
+    CALCULATE(
+        [Returned Orders],
+        DATEADD(Dim_Date[Date], -1, MONTH)
+    )
+RETURN
+DIVIDE(
+    [Returned Orders] - Prev_Month,
+    Prev_Month,
+    0
+)
+```
+
+**12. Total Returned Orders MOM Variation**
+
+Displays the monthly change in returned orders using directional indicators.
+
+```dax
+Total Returned Orders MOM Var =
+VAR mom = [Total Returned Orders MOM%]
+RETURN
+SWITCH(
+    TRUE(),
+    mom > 0, UNICHAR(9650) & " " & FORMAT(mom, "0.00%"),
+    mom < 0, UNICHAR(9660) & " " & FORMAT(mom, "0.00%"),
+    "-0.00%"
+)
+```
+
+**13. Total Return Rate MOM %**
+
+Measures the percentage change in return rate compared with the previous month.
+
+```dax
+Total Return Rate MOM% =
+VAR Prev_Month =
+    CALCULATE(
+        [Return Rate %],
+        DATEADD(Dim_Date[Date], -1, MONTH)
+    )
+RETURN
+DIVIDE(
+    [Return Rate %] - Prev_Month,
+    Prev_Month,
+    0
+)
+```
+
+**14. Total Return Rate MOM Variation**
+
+Displays the month-over-month return rate movement.
+
+```dax
+Total Return Rate MOM Var =
+VAR mom = [Total Return Rate MOM%]
+RETURN
+SWITCH(
+    TRUE(),
+    mom > 0, UNICHAR(9650) & " " & FORMAT(mom, "0.00%"),
+    mom < 0, UNICHAR(9660) & " " & FORMAT(mom, "0.00%"),
+    "-0.00%"
+)
+```
+
+**15. Total Refund Amount MOM %**
+
+Measures the percentage change in refund amount compared with the previous month.
+
+```dax
+Total Refund Amount MOM% =
+VAR Prev_Month =
+    CALCULATE(
+        [Refund Amount],
+        DATEADD(Dim_Date[Date], -1, MONTH)
+    )
+RETURN
+DIVIDE(
+    [Refund Amount] - Prev_Month,
+    Prev_Month,
+    0
+)
+```
+
+**16. Total Refund Amount MOM Variation**
+
+Displays the month-over-month refund amount movement.
+
+```dax
+Total Refund Amount Var =
+VAR mom = [Total Refund Amount MOM%]
+RETURN
+SWITCH(
+    TRUE(),
+    mom > 0, UNICHAR(9650) & " " & FORMAT(mom, "0.00%"),
+    mom < 0, UNICHAR(9660) & " " & FORMAT(mom, "0.00%"),
+    "-0.00%"
+)
+```
+
+---
+
+## 4. Page 2 – Return Insights
+
+### A. Return Duration Analysis
+
+**17. Average Return Days**
+
+Calculates the average number of days taken for returned orders.
+
+```dax
+AVG Return Days =
+AVERAGE(Fact_Orders[Return Days])
+```
+
+**18. Average Return Days Variation**
+
+Measures the month-over-month percentage change in average return days.
+
+```dax
+AVG Return Days Var =
+VAR CurrentVal = [AVG Return Days]
+VAR PrevVal =
+    CALCULATE(
+        [AVG Return Days],
+        DATEADD(Dim_Date[Date], -1, MONTH)
+    )
+VAR mom = DIVIDE(CurrentVal - PrevVal, PrevVal)
+RETURN
+SWITCH(
+    TRUE(),
+    ISBLANK(mom), BLANK(),
+    mom > 0, UNICHAR(9650) & " " & FORMAT(mom, "0.00%"),
+    mom < 0, UNICHAR(9660) & " " & FORMAT(ABS(mom), "0.00%"),
+    "0.00%"
+)
+```
+
+### B. Product & Return Reason Insights
+
+**19. Top Return Category**
+
+Identifies the product category with the highest returned units.
+
+```dax
+Top Return Category =
+VAR Topcategorytable =
+    TOPN(
+        1,
+        VALUES(Dim_Products[Category]),
+        [Returned Units],
+        DESC
+    )
+RETURN
+CONCATENATEX(
+    Topcategorytable,
+    Dim_Products[Category],
+    ","
+)
+```
+
+**20. Top Return Reason**
+
+Identifies the most common return reason based on returned units.
+
+```dax
+Top Return Reason =
+VAR Topreturnreason =
+    TOPN(
+        1,
+        VALUES(Dim_ReturnReason[Return_Reason]),
+        [Returned Units],
+        DESC,
+        Dim_ReturnReason[Return_Reason],
+        ASC
+    )
+RETURN
+CONCATENATEX(
+    Topreturnreason,
+    Dim_ReturnReason[Return_Reason],
+    ","
+)
+```
+
+### C. Discount Analysis
+
+**21. Average Discount**
+
+Calculates the quantity-weighted average discount percentage.
+
+```dax
+AVG_Discount =
+DIVIDE(
+    SUMX(
+        Fact_Orders,
+        Fact_Orders[Discount_Pct] * Fact_Orders[Quantity]
+    ),
+    SUM(Fact_Orders[Quantity]),
+    0
+)
+```
+
+### D. Conditional Formatting
+
+**22. Product Return Colour**
+
+Applies dynamic conditional formatting based on product return rate compared with the overall return rate.
+
+```dax
+Product Return Colour =
+VAR productreturnrate = [Return Rate %]
+
+VAR overallreturnrate =
+    CALCULATE(
+        [Return Rate %],
+        REMOVEFILTERS(Dim_Products[Product_Name])
+    )
+
+RETURN
+SWITCH(
+    TRUE(),
+    ISBLANK(productreturnrate), "#E8E3E3",
+    productreturnrate > overallreturnrate * 1.20, "#A52A3A",
+    productreturnrate > overallreturnrate, "#D96773",
+    "#F3C5C9"
+)
+```
+
+**Note:** The supplied query contains 23 measures in total. The numbering above is organized for documentation; the original measure names are preserved.
+
+---
+
+## 5. Data Model Dependencies
+
+The measures use the following tables and columns:
+
+| Table | Columns Used |
+|---|---|
+| Fact_Orders | Order_ID, Return_Flag, Return_Quantity, Unit_Price, Discount_Pct, Refund_Deduction_Pct, Return Days, Quantity |
+| Dim_Date | Date |
+| Dim_ReturnReason | Return_Reason |
+| Dim_Products | Category, Product_Name |
+
+### Date Table Requirements
+
+- Continuous date range.
+- Dedicated Date column.
+- Marked as Date Table in Power BI.
+- Correct relationship with the fact table's order date.
+- Used for time-intelligence calculations.
+
+---
+
+## 6. Technical Considerations & Validation
+
+The following points should be considered when validating the dashboard:
+
+1. **Returned Units:** The current measure sums Return_Quantity without explicitly filtering Return_Flag = "Yes". Verify that non-returned rows have zero or blank return quantities.
+
+2. **Cumulative Returns:** The cumulative calculation includes return reasons with returned units greater than or equal to the current reason. Validate its behaviour when two reasons have equal returned units.
+
+3. **MoM Calculations:** Several measures return zero when the previous month's value is zero or blank. Consider whether blank would be more appropriate when no comparison is available.
+
+4. **Business Interpretation:** An increase in return rate or refund amount indicates a potentially adverse business trend, unlike an increase in total orders.
+
+5. **Discount Calculation:** Confirm that discount values are stored as decimals, such as 0.10 for 10%.
+
+6. **Refund Calculation:** Validate refund deductions and discount calculations against the source dataset's business rules.
+
+7. **Top Category:** TOPN can return multiple categories when the highest returned-unit values are tied.
+
+These are validation recommendations, not modifications to the original measures.
+
+---
+
+## 7. Business Applications
+
+These DAX measures support business analysis by helping answer questions such as:
+
+- What percentage of orders are returned?
+- Which return reasons contribute the most returned units?
+- Which product categories have the highest return volumes?
+- How much money is refunded to customers?
+- Are returns increasing or decreasing month over month?
+- How long does it take for customers to return products?
+- How do discounts relate to product return performance?
+
+The analysis can help businesses identify potential product quality issues, improve product descriptions, monitor refund expenses, and enhance the customer experience.
+
+---
+
+## 8. Tools & Technologies
+
+- Microsoft Power BI
+- DAX
+- Power Query
+- Data Modeling
+- Time Intelligence
+- Data Visualization
+- Business Intelligence
+
+---
+
+## 9. Author
+
+**Soham Gajare**
+
+Aspiring Data Analyst | Product Analytics Enthusiast
+
+**Technical Skills:** SQL | Power BI | DAX | Advanced Excel | Data Analysis
+
+**GitHub:** [Soham-Gajare45](https://github.com/Soham-Gajare45)
+
+---
+
+*This documentation is based on the DAX measures developed for the E-Commerce Returns & Refund Analysis Power BI project. All measures should be validated against the underlying dataset and model before business use.*
